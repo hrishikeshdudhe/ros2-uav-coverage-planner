@@ -1,6 +1,4 @@
 Panels:
-  - Class: nav2_rviz_plugins/Navigation 2
-    Name: Navigation 2
   - Class: rviz_common/Displays
     Help Height: 70
     Name: Displays
@@ -55,7 +53,7 @@ Visualization Manager:
       Draw Behind: false
       Enabled: true
       Name: AerialMap
-      Object URI: file:///home/hrishi/thesis_ws/src/gps_anchor/offline_tiles/{z}/{x}/{y}.png
+      Object URI: file://<tiles_dir>/{z}/{x}/{y}.png
       TF tolerance: 0.10000000149011612
       Timeout: 3
       Topic:

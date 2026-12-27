@@ -1,7 +1,4 @@
 #!/usr/bin/env python3
-import sys
-sys.setrecursionlimit(100000)
-
 import math
 import rclpy
 from rclpy.node import Node
@@ -86,7 +83,6 @@ class STCCoveragePlanner(Node):
             return Path()
         
         cell_set = set(cells)
-        tree = {}
         def nbrs(cell):
             r, c = cell
             for dr, dc in [(1,0), (-1,0), (0,1), (0,-1)]:
@@ -95,25 +91,28 @@ class STCCoveragePlanner(Node):
                     yield n
 
         visited = set()
-        def build_tree(u):
-            visited.add(u)
-            tree[u] = []
-            for v in nbrs(u):
-                if v not in visited:
-                    tree[u].append(v)
-                    build_tree(v)
-
         root = cells[0]
-        build_tree(root)
         order = []
 
-        def traverse(u):
-            order.append(coords[u])
-            for v in tree.get(u, []):
-                traverse(v)
-                order.append(coords[u])  # backtrack
+        # Depth-first search with an explicit stack, because recursion
+        # fails on large areas. Each step back to a parent cell is part
+        # of the path.
+        visited.add(root)
+        order.append(coords[root])
+        stack = [(root, nbrs(root))]
+        while stack:
+            _, remaining = stack[-1]
+            for v in remaining:
+                if v not in visited:
+                    visited.add(v)
+                    order.append(coords[v])
+                    stack.append((v, nbrs(v)))
+                    break
+            else:
+                stack.pop()
+                if stack:
+                    order.append(coords[stack[-1][0]])  # backtrack
 
-        traverse(root)
         path = Path()
         path.header.frame_id = "map"
         path.header.stamp = self.get_clock().now().to_msg()

@@ -6,7 +6,6 @@ from rclpy.node import Node
 
 from geometry_msgs.msg import PointStamped, PolygonStamped, Point32
 from visualization_msgs.msg import Marker
-from std_srvs.srv import Trigger
 from std_msgs.msg import Empty
 
 CLOSE_RADIUS = 3.0

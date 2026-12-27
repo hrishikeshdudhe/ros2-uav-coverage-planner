@@ -24,15 +24,6 @@ def generate_launch_description():
             output='screen'
         ),
 
-        # Map anchor: sets map frame at gp_origin
-        Node(
-            package='gps_anchor',
-            executable='map_anchor',
-            name='map_anchor',
-            namespace=namespace,
-            output='screen'
-        ),
-
         # GPS publisher: publishes /gps/fix at gp_origin
         Node(
             package='gps_anchor',

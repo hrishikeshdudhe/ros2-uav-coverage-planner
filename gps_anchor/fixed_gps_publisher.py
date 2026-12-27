@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 
+import math
+
 from geographic_msgs.msg import GeoPointStamped
 from sensor_msgs.msg import NavSatFix
 import rclpy
@@ -19,9 +21,14 @@ class FixedGPSPublisher(Node):
         )
 
         self.publisher_ = self.create_publisher(NavSatFix, 'gps/fix', 10)
-        self.lat = 0.0
-        self.lon = 0.0
-        self.alt = 0.0
+
+        # Optional start position, used until a gp_origin message arrives
+        self.declare_parameter('latitude', math.nan)
+        self.declare_parameter('longitude', math.nan)
+        self.declare_parameter('altitude', 0.0)
+        self.lat = self.get_parameter('latitude').value
+        self.lon = self.get_parameter('longitude').value
+        self.alt = self.get_parameter('altitude').value
         self.timer = self.create_timer(1.0, self.publish_fix)
 
     def gp_origin_callback(self, msg: GeoPointStamped):
@@ -30,6 +37,9 @@ class FixedGPSPublisher(Node):
         self.alt = msg.position.altitude
 
     def publish_fix(self):
+        # Without a position yet, a fix would place the map at 0 N, 0 E
+        if math.isnan(self.lat) or math.isnan(self.lon):
+            return
         msg = NavSatFix()
         msg.latitude = self.lat
         msg.longitude = self.lon
@@ -46,4 +56,3 @@ def main():
 
 if __name__ == '__main__':
     main()
-

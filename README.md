@@ -93,7 +93,7 @@ The screenshots represent planning and visualization results. They do not consti
 
 ## System Architecture
 
-The framework consists of three primary ROS 2 nodes and an RViz2 visualization interface.
+The framework consists of three primary ROS 2 nodes, written in Python, and an RViz2 visualization interface.
 
 ```text
                   User Interaction
@@ -143,8 +143,6 @@ Implements the custom grid-based, STC-inspired coverage-planning approach and ge
 
 Provides the visualization interface for workspace definition, generated paths, and associated markers.
 
-The exact communication between components depends on the configured ROS 2 topics, services, and launch setup.
-
 ## Planning Workflow
 
 The general planning workflow is as follows:
@@ -166,15 +164,15 @@ See the [Demonstration](#demonstration) section for example visualizations of th
 |---|---|
 | Ubuntu 22.04 | Operating system |
 | ROS 2 Humble | Robotics middleware |
-| C++ | ROS 2 components and custom planning implementation where applicable |
-| Python | ROS 2 nodes and planning workflow components where applicable |
+| Python | All ROS 2 nodes, the custom planner and the launch files |
 | RViz2 | Workspace and path visualization |
+| rviz_satellite | Map tiles in RViz2 |
 | OpenNav Coverage | Coverage-planning framework |
-| Fields2Cover | Coverage-path-planning library used by the OpenNav workflow |
+| Fields2Cover | C++ coverage-path-planning library used by OpenNav Coverage |
 | colcon | ROS 2 workspace build tool |
 | rosdep | Dependency installation for ROS packages |
 
-The exact dependencies and versions should match the package manifests and build configuration in the repository.
+The ROS dependencies are declared in `package.xml`.
 
 ## Installation
 
@@ -215,120 +213,83 @@ If `rosdep` has not been initialized on your system, initialize it according to 
 
 ### 3. Clone the Repository
 
-Clone the repository:
+Create a workspace and clone the repository into its `src` directory:
 
 ```bash
+mkdir -p ~/coverage_ws/src
+cd ~/coverage_ws/src
 git clone https://github.com/hrishikeshdudhe/ros2-uav-coverage-planner.git
 ```
 
-Navigate to the repository:
-
-```bash
-cd ros2-uav-coverage-planner
-```
-
-**Note:** This repository URL assumes that the project is publicly available under this address. If the repository name or visibility changes, update the URL accordingly.
-
 ### 4. Install Project Dependencies
 
-This project uses ROS 2 packages and coverage-planning libraries. Their availability depends on the package manifests and the installation method used for OpenNav Coverage and Fields2Cover.
-
-From the root of the ROS 2 workspace, run:
+From the root of the workspace, run:
 
 ```bash
+cd ~/coverage_ws
 rosdep install --from-paths src --ignore-src -r -y
 ```
 
-This command attempts to install dependencies declared in the ROS package manifests.
+If `rosdep` cannot find OpenNav Coverage, Fields2Cover or rviz_satellite, install versions that support ROS 2 Humble by following their own documentation:
 
-If OpenNav Coverage or Fields2Cover is not available through your configured package sources, install the required versions using their official documentation and ensure they are compatible with ROS 2 Humble.
-
-- [OpenNav Coverage](https://github.com/open-navigation/opennav_coverage)
+- [OpenNav Coverage](https://github.com/open-navigation/opennav_coverage) (use the `humble` branch)
 - [Fields2Cover](https://github.com/Fields2Cover/Fields2Cover)
-
-The actual dependencies required by the project should be verified against its `package.xml` files and build configuration.
+- [rviz_satellite](https://github.com/nobleo/rviz_satellite)
 
 ## Building the Workspace
 
-The project is intended to be built in a ROS 2 workspace using `colcon`.
-
-If the repository is located inside the `src` directory of an existing workspace, navigate to that workspace's root directory.
-
-For example:
+The ROS 2 package in this repository is named `gps_anchor`.
 
 ```bash
-cd ~/clean_nav_ws
-```
-
-Source ROS 2 Humble:
-
-```bash
+cd ~/coverage_ws
 source /opt/ros/humble/setup.bash
-```
-
-Install dependencies if you have not already done so:
-
-```bash
-rosdep install --from-paths src --ignore-src -r -y
-```
-
-Build the package:
-
-```bash
 colcon build --packages-select gps_anchor
-```
-
-Source the resulting workspace:
-
-```bash
 source install/setup.bash
 ```
 
-If the build fails, check the terminal output for missing dependencies, package-name mismatches, or errors in the C++ and Python components.
+Run the planner tests with:
 
-**Important:** The commands in this README assume that the ROS 2 package is named `gps_anchor`. If the name in `package.xml` differs, replace `gps_anchor` with the actual package name.
+```bash
+colcon test --packages-select gps_anchor
+colcon test-result --verbose
+```
 
 ## Running the Framework
 
-After building the workspace, source both ROS 2 and the local workspace:
+Source the workspace in every new terminal:
 
 ```bash
-source /opt/ros/humble/setup.bash
-source ~/clean_nav_ws/install/setup.bash
+source ~/coverage_ws/install/setup.bash
 ```
 
-### Launch the Coverage Planning Interface
-
-The following launch command is used to start the RViz2 coverage-planning interface:
+### Launch the Coverage Planners
 
 ```bash
 ros2 launch gps_anchor rviz_coverage_launch.py
 ```
 
-### Launch the Offline Visualization
-
-An offline visualization launch file is also available in the development setup:
-
-```bash
-ros2 launch gps_anchor rviz_coverage_offline_launch.py
-```
-
-The offline launch configuration is intended for visualization and development without relying on a live GPS receiver.
-
-**Note:** These commands assume that the launch files are included in the installed `gps_anchor` package. Confirm their names and availability in the repository before using them on a fresh installation.
+This starts the simulated GPS origin, the polygon collector, both planners and RViz2. It is the launch file to use for the workflow shown above. The map tiles come from OpenStreetMap, so they need an internet connection.
 
 ### Define and Plan a Coverage Area
 
-Once the interface is running:
+1. In RViz2, select the **Publish Point** tool and click the corners of the area. The tool returns to the default one after each click unless it is set to stay active.
+2. After at least three corners, click within 3 m of the first corner to close the polygon. Its outline turns from red to green.
+3. Both planners start automatically, and their paths appear in RViz2.
+4. Reset before drawing another area, as described in [Resetting the Planning Process](#resetting-the-planning-process).
 
-1. Inspect the map and coordinate reference displayed in RViz2.
-2. Select the points that define the desired polygonal workspace.
-3. Complete the polygon definition using the configured interaction workflow.
-4. Trigger or wait for the configured coverage-planning requests.
-5. Inspect the generated paths and visualization markers.
-6. Compare the results from the OpenNav and custom STC-inspired planners.
+### Other Launch Files
 
-The available controls and exact sequence depend on the configured RViz2 tools, ROS 2 nodes, and launch file.
+| Launch file | What it starts |
+|---|---|
+| `rviz_satellite_gp_origin_launch.py` | Map and polygon drawing, without the planners |
+| `rviz_satellite_launch.py` | The same, at a position given with `latitude:=`, `longitude:=` and `altitude:=` |
+| `rviz_coverage_offline_launch.py` | Map display from local tiles only, without polygon drawing or planners |
+
+Map tiles for the offline launch file are not included in this repository. Pass a folder that contains `{z}/{x}/{y}.png` tiles:
+
+```bash
+ros2 launch gps_anchor rviz_coverage_offline_launch.py tiles_dir:=/absolute/path/to/tiles
+```
 
 ## ROS 2 Nodes
 
@@ -363,27 +324,31 @@ Responsibilities include:
 - Identifying cells that belong to the workspace.
 - Constructing a spanning tree through the traversable cells.
 - Traversing the tree to generate an ordered path.
-- Calculating waypoint headings where implemented.
+- Calculating a heading for each waypoint.
 - Publishing the resulting path and visualization markers.
 
-The exact behavior of each node is determined by its implementation in the source code.
+Its `resolution` parameter sets the grid spacing in metres (default `3.0`).
+
+### `fake_gp_origin` and `fixed_gps_publisher`
+
+**Purpose:** Provide a simulated, fixed GPS position, so that the map can be shown without a receiver or a UAV.
 
 ## ROS 2 Topics
 
-The following topics are associated with the framework's planning and visualization workflow.
+The launch files start all nodes in the namespace `robot_namespace`, so the full name of `clicked_point`, for example, is `/robot_namespace/clicked_point`.
 
 | Topic | Purpose |
 |---|---|
-| `/clicked_point` | Provides point-selection input when configured for the RViz2 interaction workflow. |
-| `/collected_polygon` | Carries the collected polygonal workspace. |
-| `/polygon_ready` | Indicates that the polygon is ready for downstream processing. |
-| `/coverage_reset` | Triggers or communicates a reset of the coverage workflow. |
-| `/coverage_path_opennav` | Carries the generated OpenNav coverage path. |
-| `/coverage_path_stc` | Carries the path generated by the custom STC-inspired planner. |
-| `/coverage_markers_opennav` | Provides visualization markers associated with the OpenNav result. |
-| `/coverage_markers_stc` | Provides visualization markers associated with the custom planner result. |
-| `/polygon_marker` | Provides a visualization marker for the polygonal workspace. |
-| `/gps/fix` | Provides GPS-fix input when the corresponding input source is configured. |
+| `clicked_point` | Points selected with the RViz2 **Publish Point** tool. |
+| `collected_polygon` | Carries the collected polygonal workspace. |
+| `polygon_ready` | Indicates that the polygon is ready for downstream processing. |
+| `coverage_reset` | Triggers or communicates a reset of the coverage workflow. |
+| `coverage_path_opennav` | Carries the generated OpenNav coverage path. |
+| `coverage_path_stc` | Carries the path generated by the custom STC-inspired planner. |
+| `coverage_markers_opennav` | Provides visualization markers associated with the OpenNav result. |
+| `coverage_markers_stc` | Provides visualization markers associated with the custom planner result. |
+| `polygon_marker` | Provides a visualization marker for the polygonal workspace. |
+| `gps/fix` | Simulated GPS position that places the map. |
 
 To inspect the topics available in a running system, use:
 
@@ -394,16 +359,14 @@ ros2 topic list
 To inspect the message type and publisher/subscriber information for a topic, use:
 
 ```bash
-ros2 topic info /coverage_path_opennav
+ros2 topic info /robot_namespace/coverage_path_opennav
 ```
 
 To inspect messages being published on a topic, use:
 
 ```bash
-ros2 topic echo /coverage_path_opennav
+ros2 topic echo /robot_namespace/coverage_path_opennav
 ```
-
-The exact topic types, message rates, and publication behavior depend on the source implementation and runtime configuration.
 
 ## Custom STC-Inspired Planner
 
@@ -420,7 +383,7 @@ The custom planning process consists of the following conceptual stages:
 3. **Graph construction:** Represent the valid cells and their connectivity as a graph.
 4. **Spanning-tree generation:** Use depth-first search (DFS) to construct a spanning tree over the reachable cells.
 5. **Tree traversal:** Traverse the tree, including backtracking where required, to generate an ordered sequence of waypoints.
-6. **Waypoint orientation:** Calculate waypoint headings where supported by the implementation.
+6. **Waypoint orientation:** Point each waypoint towards the next one.
 7. **Path publication:** Publish the generated path and its visualization markers through ROS 2.
 
 ### Grid Resolution
@@ -443,13 +406,13 @@ The resulting path should be evaluated against the planner's assumptions, worksp
 
 ## Resetting the Planning Process
 
-The framework includes a reset mechanism associated with the `/coverage_reset` topic.
+Publish an empty message on the `coverage_reset` topic to clear the polygon, both paths and their markers:
 
-The reset workflow can be used to clear the current planning state and begin defining another coverage workspace.
+```bash
+ros2 topic pub --once /robot_namespace/coverage_reset std_msgs/msg/Empty
+```
 
-The exact reset behavior depends on how the nodes handle the reset request. Depending on the implementation, this may include clearing collected polygon points, resetting planner state, and updating the visualization.
-
-Before starting another planning run, verify that the previous polygon and path data have been cleared as intended.
+You can then draw a new polygon.
 
 ## Current Limitations
 
@@ -462,6 +425,8 @@ The current implementation has the following scope and limitations:
 - **Planning and visualization focus:** The project generates and visualizes coverage paths; this does not demonstrate that a UAV can execute those paths safely.
 - **No flight-controller integration:** Integration with ArduPilot or another flight controller is not implemented as part of this project.
 - **No autonomous-flight validation:** The displayed paths are planning outputs and should not be interpreted as evidence of successful autonomous flight.
+- **Repeated cells in the custom planner:** The path steps back through cells it has already visited, so it is longer than one that visits each cell once.
+- **Simulated position:** The GPS position is a fixed, simulated one. No receiver is read.
 - **Planner-specific behavior:** Differences between OpenNav Coverage and the custom planner may arise from their underlying algorithms, grid representations, boundary handling, and configuration.
 
 These limitations define the current scope of the project and provide a basis for future development.
@@ -475,7 +440,7 @@ Potential directions for further development include:
 - Comparing path length, waypoint count, computational time, and coverage efficiency.
 - Testing the planners with additional polygonal workspace geometries.
 - Improving visualization of cells, graph connectivity, spanning trees, and traversal order.
-- Adding automated test cases for polygon processing and path generation.
+- Extending the automated tests to polygon collection and the OpenNav client.
 - Introducing obstacle-aware planning and collision checking.
 - Investigating replanning strategies for changing environments.
 - Improving the interface for configuring planner parameters.
@@ -485,11 +450,7 @@ These are possible extensions, not features claimed to be implemented in the cur
 
 ## License
 
-A license has not been specified in this README.
-
-Before publishing the repository, select and add an appropriate license if you have the right to distribute all included code. Review any university, supervisor, third-party, or employer restrictions that may apply to the project.
-
-If the project contains code or dependencies derived from other repositories, preserve the relevant copyright notices and comply with their licenses.
+No license has been chosen for this repository yet.
 
 ## Acknowledgements
 
@@ -499,5 +460,6 @@ This project builds on the ROS 2 ecosystem and coverage-planning tools, includin
 - [RViz2](https://github.com/ros2/rviz)
 - [OpenNav Coverage](https://github.com/open-navigation/opennav_coverage)
 - [Fields2Cover](https://github.com/Fields2Cover/Fields2Cover)
+- [rviz_satellite](https://github.com/nobleo/rviz_satellite)
 
 Refer to the respective projects for their documentation, licenses, and installation instructions.

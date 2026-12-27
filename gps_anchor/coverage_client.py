@@ -110,6 +110,7 @@ class CoverageClient(Node):
         goal.frame_id = "map"
         if not self.client.wait_for_server(timeout_sec=5.0):
             self.get_logger().error("Coverage server not available")
+            self.running = False
             return
         self.get_logger().info("Sending OpenNav coverage goal")
         future = self.client.send_goal_async(goal)
