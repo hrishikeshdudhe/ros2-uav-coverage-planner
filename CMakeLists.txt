@@ -4,19 +4,6 @@ project(gps_anchor)
 # Dependencies
 find_package(ament_cmake REQUIRED)
 find_package(ament_cmake_python REQUIRED)
-find_package(rclcpp REQUIRED)
-find_package(rclpy REQUIRED)
-find_package(geometry_msgs REQUIRED)
-
-# --- Include headers (for C++ nodes) ---
-include_directories(include)
-
-# --- C++ executables section ---
-# (Add C++ nodes here if needed)
-# Example:
-# add_executable(cpp_node src/cpp_node.cpp)
-# ament_target_dependencies(cpp_node rclcpp geometry_msgs)
-# install(TARGETS cpp_node DESTINATION lib/${PROJECT_NAME})
 
 # --- Install config, launch, and rviz directories ---
 install(DIRECTORY
@@ -59,8 +46,18 @@ install(PROGRAMS
   RENAME stc_coverage_planner
 )
 
-install(DIRECTORY offline_tiles/
-  DESTINATION share/${PROJECT_NAME}/offline_tiles
-)
+# --- Install offline map tiles, if present (they are not kept in Git) ---
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/offline_tiles")
+  install(DIRECTORY offline_tiles/
+    DESTINATION share/${PROJECT_NAME}/offline_tiles
+  )
+endif()
+
+if(BUILD_TESTING)
+  find_package(ament_cmake_pytest REQUIRED)
+  ament_add_pytest_test(test_stc_coverage_planner
+    test/test_stc_coverage_planner.py
+  )
+endif()
 
 ament_package()
